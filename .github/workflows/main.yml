@@ -1,0 +1,39 @@
+name: Build APK from zip
+
+on:
+  workflow_dispatch:
+  push:
+
+env:
+  ZIP_FILE: VoiceSpace.zip     # CHANGE: exact zip name, capitals matter
+  APP_NAME: VoiceSpace         # CHANGE: any name for the download
+  GRADLE_VERSION: '8.11.1'     # CHANGE: IslandDock uses 8.7
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: ${{ env.GRADLE_VERSION }}
+
+      - name: Unzip and build
+        run: |
+          unzip -q "$ZIP_FILE" -d src
+          SETTINGS=$(find src -name 'settings.gradle*' | head -n 1)
+          test -n "$SETTINGS" || { echo "No Gradle project in the zip"; exit 1; }
+          cd "$(dirname "$SETTINGS")"
+          gradle assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-debug-apk
+          path: src/**/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
